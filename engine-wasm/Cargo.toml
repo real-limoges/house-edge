@@ -1,5 +1,5 @@
 [package]
-name = "house-edge-engine-wasm"
+name = "line-three-engine-wasm"
 version = "0.0.1"
 edition = "2021"
 
@@ -7,4 +7,4 @@ edition = "2021"
 crate-type = ["cdylib"]
 
 [dependencies]
-house-edge-engine = { path = "../engine" }
+line-three-engine = { path = "../engine" }

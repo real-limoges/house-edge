@@ -1,6 +1,6 @@
 # Reference
 
-How The House Edge fits together.
+How Line Three fits together.
 
 | Directory | What It Holds |
 |---|---|

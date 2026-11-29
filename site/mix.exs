@@ -1,9 +1,9 @@
-defmodule HouseEdgeSite.MixProject do
+defmodule LineThreeSite.MixProject do
   use Mix.Project
 
   def project do
     [
-      app: :house_edge_site,
+      app: :line_three_site,
       version: "0.1.0",
       elixir: "~> 1.15",
       elixirc_paths: elixirc_paths(Mix.env()),
@@ -20,7 +20,7 @@ defmodule HouseEdgeSite.MixProject do
   # Type `mix help compile.app` for more information.
   def application do
     [
-      mod: {HouseEdgeSite.Application, []},
+      mod: {LineThreeSite.Application, []},
       extra_applications: [:logger, :runtime_tools]
     ]
   end
@@ -75,10 +75,10 @@ defmodule HouseEdgeSite.MixProject do
     [
       setup: ["deps.get", "assets.setup", "assets.build"],
       "assets.setup": ["tailwind.install --if-missing", "esbuild.install --if-missing"],
-      "assets.build": ["compile", "tailwind house_edge_site", "esbuild house_edge_site"],
+      "assets.build": ["compile", "tailwind line_three_site", "esbuild line_three_site"],
       "assets.deploy": [
-        "tailwind house_edge_site --minify",
-        "esbuild house_edge_site --minify",
+        "tailwind line_three_site --minify",
+        "esbuild line_three_site --minify",
         "phx.digest"
       ],
       precommit: ["compile --warnings-as-errors", "deps.unlock --unused", "format", "test"]

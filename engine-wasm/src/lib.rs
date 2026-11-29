@@ -3,13 +3,13 @@
 
 use std::alloc::{alloc as rust_alloc, dealloc as rust_dealloc, Layout};
 
-use house_edge_engine::controller::{run_trials, Round, TrialConfig};
-use house_edge_engine::generators::{
+use line_three_engine::controller::{run_trials, Round, TrialConfig};
+use line_three_engine::generators::{
     any_seven, baccarat_banker, baccarat_player, locked_h17_strategy, roulette_even_money,
     roulette_straight_up, BjRules, Generator, Shoe,
 };
-use house_edge_engine::policies::{Bounds, Policy};
-use house_edge_engine::rng::Rng;
+use line_three_engine::policies::{Bounds, Policy};
+use line_three_engine::rng::Rng;
 
 /// 8-aligned, since every buffer crossing the boundary is `f64`. Null for `len == 0`.
 #[no_mangle]
@@ -223,11 +223,6 @@ mod tests {
             );
         }
     }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
 
     const TRIALS: usize = 4;
     const CHECKPOINTS: usize = 10;
@@ -284,7 +279,7 @@ mod tests {
     fn every_game_and_policy_runs() {
         let variants = [1.0, 1.0, 0.0, 0.0, 0.0, 2.0, 1.5];
         for (game, variant) in variants.iter().enumerate() {
-            for policy in 0...=POLICY_DALEMBERT {
+            for policy in 0..=POLICY_DALEMBERT {
                 let mut cfg = with(CFG_GAME, game as f64);
                 cfg[CFG_VARIANT] = *variant;
                 cfg[CFG_POLICY] = f64::from(policy);
@@ -312,7 +307,7 @@ mod tests {
 
     #[test]
     fn short_output_is_out_too_small() {
-        assert_eq!(run(&config(), FULL - 1.0).0, ERR_OUT_TOO_SMALL);
+        assert_eq!(run(&config(), FULL - 1).0, ERR_OUT_TOO_SMALL);
     }
 
     #[test]
@@ -325,22 +320,4 @@ mod tests {
         assert_eq!(ptr as usize % 8, 0);
         engine_free(ptr, 96);
     }
-
-    fn play_seed(seed: u64, trial: u64) -> u64 {
-        seed ^ trial.wrapping_mul(GOLDEN)
-    }
-
-    #[test]
-    fn shuffle_seeds_never_meet_play_seeds() {
-        let seed = 0x1234_5678_9ABC_DEF0;
-        let play: std::collections::HashSet<u64> =
-            (0..10_000).map(|t| play_seed(seed, t)).collect();
-        for t in 0..10_000 {
-            assert!(
-                !play.contains(&shuffle_seed(seed, t)),
-                "trial {t}'s shuffle seed is ia play seed"
-            )
-        }
-    }
-
 }

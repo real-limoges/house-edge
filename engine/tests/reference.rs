@@ -1,14 +1,14 @@
 //! Tables are tested exactly, samplers statistically, never both at once.
 //! Sampled tolerances derive from N and the spread, never a fixed epsilon.
 
-use house_edge_engine::controller::{pass_line, run_trials, Round, TrialConfig};
-use house_edge_engine::generators::{
+use line_three_engine::controller::{pass_line, run_trials, Round, TrialConfig};
+use line_three_engine::generators::{
     any_seven, baccarat_banker, baccarat_player, locked_h17_strategy, roulette_even_money,
     roulette_straight_up, BjRules, Generator, IidTable, Shoe,
 };
-use house_edge_engine::policies::{Bounds, Cap, Policy};
-use house_edge_engine::rng::Rng;
-use house_edge_engine::stats::{house_edge, realized_edge};
+use line_three_engine::policies::{Bounds, Cap, Policy};
+use line_three_engine::rng::Rng;
+use line_three_engine::stats::{house_edge, realized_edge};
 
 /// (house edge, standard error) over `n` hands of one shoe.
 fn bj_edge(pen: f64, bj_pays: f64, n: u64, seed: u64) -> (f64, f64) {

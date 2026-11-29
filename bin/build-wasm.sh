@@ -4,9 +4,9 @@
 
 set -eu
 cd "$(dirname "$0")/.."
-cargo build -p house-edge-engine-wasm \
+cargo build -p line-three-engine-wasm \
 	--target wasm32-unknown-unknown \
 	--profile release-wasm
 
-cp target/wasm32-unknown-unknown/release-wasm/house_edge_engine_wasm.wasm \
+cp target/wasm32-unknown-unknown/release-wasm/line_three_engine_wasm.wasm \
 	site/priv/static/engine.wasm

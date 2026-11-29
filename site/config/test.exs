@@ -2,7 +2,7 @@ import Config
 
 # We don't run a server during test. If one is required,
 # you can enable the server option below.
-config :house_edge_site, HouseEdgeSiteWeb.Endpoint,
+config :line_three_site, LineThreeSiteWeb.Endpoint,
   http: [ip: {127, 0, 0, 1}, port: 4002],
   secret_key_base: "H/EbQs1Zsf41Rgps1QnQOoPMzt4MGIuZChTAVyCecj8mAi9o7fS5XyB7AqWA3La0",
   server: false

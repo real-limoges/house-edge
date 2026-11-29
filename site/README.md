@@ -1,4 +1,4 @@
-# HouseEdgeSite
+# LineThreeSite
 
 To start your Phoenix server:
 
