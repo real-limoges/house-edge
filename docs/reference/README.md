@@ -4,7 +4,6 @@ How Line Three fits together.
 
 | Directory | What It Holds |
 |---|---|
-| `external/` | Published sources the project cites, kept as published |
 | [`internal/`](internal/) | Pages on how the system is built |
 
 ## Contents

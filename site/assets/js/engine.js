@@ -16,11 +16,11 @@ export class Engine {
     }
 
     get f64 () {
-        return new Float64Array(thix.x.memory.buffer);
+        return new Float64Array(this.x.memory.buffer);
     }
 
     run(config, trials, checkpoints) {
-        if (this === null) throw new Error("engine: reloading after a trap");
+        if (this.x === null) throw new Error("engine: reloading after a trap");
         if (config.length !== CFG_LEN) throw new Error(`engine: config has ${config.length} slots`);
 
         const cfgBytes = CFG_LEN * 8;
@@ -41,7 +41,7 @@ export class Engine {
             this.f64.set(config, cfgPtr / 8);
 
             const status = this.x.engine_run(cfgPtr, CFG_LEN, outPtr, outLen);
-            if (status !== 0) throw new Error(`engine:status ${status}`);
+            if (status !== 0) throw new Error(`engine: status ${status}`);
 
             // Taken again here for the exact same reason
             const out = this.f64.slice(outPtr / 8, outPtr / 8 + outLen);
@@ -55,7 +55,7 @@ export class Engine {
                 paths: out.subarray(OUT_HEADER),
             };
         } catch (err) {
-            if (err instanceOf WebAssembly.RuntimeError) {
+            if (err instanceof WebAssembly.RuntimeError) {
                 trapped = true;
                 this.reload();
             }

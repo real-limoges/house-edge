@@ -257,27 +257,29 @@ fn step_round(s: &mut RunState) {
         } else if o.net < 0.0 {
             s.policy.update(false);
         }
+    }
 
-        let checkpoints = cfg.checkpoints as usize;
-        while s.next_checkpoint < checkpoints
-            && (u64::from(s.round_in_trial) + 1) * checkpoints as u64
-                >= (s.next_checkpoint as u64 + 1) * u64::from(cfg.rounds)
-        {
-            s.result.paths[s.trial as usize * checkpoints + s.next_checkpoint] = s.bankroll;
-            s.next_checkpoint += 1;
-        }
+    // A ruined path holds flat and still counts its rounds, as in `run_trials`.
+    let checkpoints = cfg.checkpoints as usize;
+    while s.next_checkpoint < checkpoints
+        && (u64::from(s.round_in_trial) + 1) * checkpoints as u64
+            >= (s.next_checkpoint as u64 + 1) * u64::from(cfg.rounds)
+    {
+        s.result.paths[s.trial as usize * checkpoints + s.next_checkpoint] = s.bankroll;
+        s.next_checkpoint += 1;
+    }
 
-        s.round_in_trial += 1;
-        s.rounds_done += 1;
-        if s.round_in_trial == cfg.rounds {
-            finish_trial(s);
-        }
+    s.round_in_trial += 1;
+    s.rounds_done += 1;
+    if s.round_in_trial == cfg.rounds {
+        finish_trial(s);
     }
 }
 
 /// Close a trial and set up the next as the top of the `run_trials` outer loop does
 fn finish_trial(s: &mut RunState) {
-    if s.ruined {
+    // Catches a bust on the final round, which the per-round check never sees.
+    if s.ruined || s.bankroll < s.cfg.base {
         s.result.ruined += 1;
     }
     s.trial += 1;
@@ -298,8 +300,9 @@ fn paths<'a>(env: Env<'a>, handle: ResourceArc<RunHandle>) -> Binary<'a> {
     let state = handle.state.lock().unwrap();
     let paths = &state.result.paths;
     let mut bin = NewBinary::new(env, paths.len() * 8);
-    for (slot, v) in bin.as_mut_slice().chunks_exact_mut(8).zip(paths.iter()) {
-        slot.copy_from_slice(&v.to_le_bytes());
+    let (slots, _) = bin.as_mut_slice().as_chunks_mut::<8>();
+    for (slot, v) in slots.iter_mut().zip(paths.iter()) {
+        *slot = v.to_le_bytes();
     }
     bin.into()
 }

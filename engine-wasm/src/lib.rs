@@ -260,12 +260,20 @@ mod tests {
     }
 
     #[test]
-    fn same_seed_output() {
+    fn valid_config_fills_header_and_paths() {
+        let (status, out) = run(&config(), FULL);
+        assert_eq!(status, OK);
+        assert!(out.iter().all(|x| !x.is_nan()));
+        assert!((0.0..=TRIALS as f64).contains(&out[0]));
+    }
+
+    #[test]
+    fn same_seed_same_output() {
         assert_eq!(run(&config(), FULL), run(&config(), FULL));
     }
 
     #[test]
-    fn seed_halves_keep_its_above_2_pow_53() {
+    fn seed_halves_keep_bits_above_2_pow_53() {
         // 2^53 == 2^53 + 1 are the same f64. As two halves they're two seeds
         let mut low = config();
         low[CFG_SEED_HI] = f64::from(1u32 << 21);
@@ -303,6 +311,17 @@ mod tests {
     fn unknown_codes_are_bad_game() {
         assert_eq!(run(&with(CFG_GAME, 7.0), FULL).0, ERR_BAD_GAME);
         assert_eq!(run(&with(CFG_POLICY, 4.0), FULL).0, ERR_BAD_GAME);
+    }
+
+    #[test]
+    fn nan_or_negative_variant_is_bad_table() {
+        for game in [GAME_CRAPS_PASS_LINE, GAME_BLACKJACK] {
+            for variant in [f64::NAN, -1.0] {
+                let mut cfg = with(CFG_GAME, f64::from(game));
+                cfg[CFG_VARIANT] = variant;
+                assert_eq!(run(&cfg, FULL).0, ERR_BAD_TABLE, "game {game}");
+            }
+        }
     }
 
     #[test]
