@@ -24,5 +24,24 @@ defmodule LineThreeSite.Engine.Config do
     end
   end
 
-  defp validate_values(%{game: game })
+  defp validate_values(%{game: game, policy: policy} = cfg) do
+    cond do
+      game not in @games -> {:error, {:unknown_game, game}}
+      policy not in @policies -> {:error, {:unknown_policy, policy}}
+      Enum.any?([cfg.trials, cfg.rounds, cfg.checkpoints], &(&1 <= 0)) -> {:error, :empty_run}
+      cfg.variant < 0 -> {:error, :negative_variant}
+      cfg.rounds_per_hour <= 0 -> {:error, :bad_rate}
+      game == :parlay -> validate_parlay(cfg)
+      true -> :ok
+    end
+  end
+
+  defp validate_parlay(%{legs: legs, rho: rho}) do
+    cond do
+      legs == [] -> {:error, :no_legs}
+      Enum.any?(legs, &(&1 <= 0 or &1 >= 1)) -> {:error, :leg_probability_out_of_range}
+      rho < 0 or rho >= 1 -> {:error, :rho_out_of_range}
+      true -> :ok
+    end
+  end
 end

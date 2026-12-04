@@ -1,0 +1,27 @@
+<Layouts.app flash={@flash}>
+  <section :for={chapter <- @chapters} id={"chapter-#{chapter}"} data-chapter={chapter}>
+    <%!-- Hook draws this chart - LiveView can never diff inside it.
+The id is required because LiveView tracks a hooked region by it --%>
+    <div
+      id={"fan-chart-#{chapter}"}
+      phx-hook="Engine"
+      phx-update="ignore"
+      data-chapter={chapter}
+      data-run={@page_runs[chapter] && Jason.encode!(@page_runs[chapter])}
+    >
+    </div>
+
+    <%!-- The reader waits for this sweep, so it runs on the server, debounced. --%>
+    <form id={"sweep-#{chapter}"} phx-change="sweep">
+      <input type="hidden" name="chapter" value={chapter} />
+      <input
+        type="range"
+        name="trials"
+        min={@trials_min}
+        max={@trials_max}
+        value={@trials_min}
+        phx-debounce="400"
+      />
+    </form>
+  </section>
+</Layouts.app>

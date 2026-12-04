@@ -17,7 +17,7 @@ defmodule LineThreeSiteWeb.Router do
   scope "/", LineThreeSiteWeb do
     pipe_through :browser
 
-    get "/", PageController, :home
+    live "/", ChapterLive
   end
 
   # Other scopes may use custom stacks.

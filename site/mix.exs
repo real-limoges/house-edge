@@ -74,8 +74,17 @@ defmodule LineThreeSite.MixProject do
   defp aliases do
     [
       setup: ["deps.get", "assets.setup", "assets.build"],
-      "assets.setup": ["tailwind.install --if-missing", "esbuild.install --if-missing"],
-      "assets.build": ["compile", "tailwind line_three_site", "esbuild line_three_site"],
+      "assets.setup": [
+        "tailwind.install --if-missing",
+        &resign_tailwind/1,
+        "esbuild.install --if-missing"
+      ],
+      "assets.build": [
+        "compile",
+        &resign_tailwind/1,
+        "tailwind line_three_site",
+        "esbuild line_three_site"
+      ],
       "assets.deploy": [
         "tailwind line_three_site --minify",
         "esbuild line_three_site --minify",
@@ -84,4 +93,14 @@ defmodule LineThreeSite.MixProject do
       precommit: ["compile --warnings-as-errors", "deps.unlock --unused", "format", "test"]
     ]
   end
+
+  defp resign_tailwind(_args), do: resign_tailwind_on(:os.type())
+
+  defp resign_tailwind_on({:unix, :darwin}) do
+    path = Tailwind.bin_path()
+    {_, 0} = System.cmd("codesign", ["--force", "--sign", "-", path], stderr_to_stdout: true)
+    Mix.shell().info("Re-signed #{Path.basename(path)} for macOS")
+  end
+
+  defp resign_tailwind_on(_other_os), do: :ok
 end

@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Set the site up and start it at http://localhost:4000.
+# Safe to rerun: each step skips what is already done.
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+need() {
+  if ! command -v "$1" > /dev/null; then
+    echo "site needs $1 ($2)." >&2
+    exit 1
+  fi
+}
+
+need mix "brew install elixir"
+need cargo "rustup, from https://rustup.rs"
+
+echo "Fetching dependencies..."
+env -C "$root" mix deps.get
+
+echo "Compiling with warnings as errors (builds the Rust NIF too)..."
+env -C "$root" mix compile --warnings-as-errors
+
+echo "Installing assets..."
+env -C "$root" mix setup
+
+echo "Starting site at http://localhost:4000 (Ctrl-C to stop)."
+exec env -C "$root" mix phx.server

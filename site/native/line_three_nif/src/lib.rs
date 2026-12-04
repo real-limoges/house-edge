@@ -1,12 +1,12 @@
 use line_three_engine::{
     controller::{Round, TrialResult},
     generators::{
-        any_seven, baccarat_banker, baccarat_player, locked_h17_strategy,
-        roulette_even_money, roulette_straight_up, BjRules, Copula,
-        Generator, Shoe,
+        any_seven, baccarat_banker, baccarat_player, locked_h17_strategy, roulette_even_money,
+        roulette_straight_up, BjRules, Copula, Generator, Shoe,
     },
     policies::{Bounds, Cap, Policy},
-    rng::Rng};
+    rng::Rng,
+};
 use rustler::{Atom, Binary, Env, NewBinary, NifMap, NifResult, NifUnitEnum, ResourceArc};
 use std::sync::Mutex;
 
