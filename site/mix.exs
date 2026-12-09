@@ -1,9 +1,9 @@
-defmodule HouseEdgeSite.MixProject do
+defmodule LineThreeSite.MixProject do
   use Mix.Project
 
   def project do
     [
-      app: :house_edge_site,
+      app: :line_three_site,
       version: "0.1.0",
       elixir: "~> 1.15",
       elixirc_paths: elixirc_paths(Mix.env()),
@@ -20,7 +20,7 @@ defmodule HouseEdgeSite.MixProject do
   # Type `mix help compile.app` for more information.
   def application do
     [
-      mod: {HouseEdgeSite.Application, []},
+      mod: {LineThreeSite.Application, []},
       extra_applications: [:logger, :runtime_tools]
     ]
   end
@@ -60,7 +60,8 @@ defmodule HouseEdgeSite.MixProject do
       {:gettext, "~> 1.0"},
       {:jason, "~> 1.2"},
       {:dns_cluster, "~> 0.2.0"},
-      {:bandit, "~> 1.5"}
+      {:bandit, "~> 1.5"},
+      {:rustler, "~> 0.38", runtime: false}
     ]
   end
 
@@ -73,14 +74,33 @@ defmodule HouseEdgeSite.MixProject do
   defp aliases do
     [
       setup: ["deps.get", "assets.setup", "assets.build"],
-      "assets.setup": ["tailwind.install --if-missing", "esbuild.install --if-missing"],
-      "assets.build": ["compile", "tailwind house_edge_site", "esbuild house_edge_site"],
+      "assets.setup": [
+        "tailwind.install --if-missing",
+        &resign_tailwind/1,
+        "esbuild.install --if-missing"
+      ],
+      "assets.build": [
+        "compile",
+        &resign_tailwind/1,
+        "tailwind line_three_site",
+        "esbuild line_three_site"
+      ],
       "assets.deploy": [
-        "tailwind house_edge_site --minify",
-        "esbuild house_edge_site --minify",
+        "tailwind line_three_site --minify",
+        "esbuild line_three_site --minify",
         "phx.digest"
       ],
       precommit: ["compile --warnings-as-errors", "deps.unlock --unused", "format", "test"]
     ]
   end
+
+  defp resign_tailwind(_args), do: resign_tailwind_on(:os.type())
+
+  defp resign_tailwind_on({:unix, :darwin}) do
+    path = Tailwind.bin_path()
+    {_, 0} = System.cmd("codesign", ["--force", "--sign", "-", path], stderr_to_stdout: true)
+    Mix.shell().info("Re-signed #{Path.basename(path)} for macOS")
+  end
+
+  defp resign_tailwind_on(_other_os), do: :ok
 end

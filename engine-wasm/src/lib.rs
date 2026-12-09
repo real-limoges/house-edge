@@ -1,39 +1,29 @@
-//! The hand-rolled wasm boundary. No bindgen, so JS sees one `WebAssembly.Memory`
-//! and a few functions taking integers and floats: an allocator pair and one
-//! entry point that takes a flat `f64` config and writes a flat `f64` result.
-//!
-//! The config layout is the `CFG_*` slot constants below; the result is a fixed
-//! header of run totals followed by the sampled bankroll paths. JS reads both
-//! positionally, so slots only ever append.
+//! Hand-rolled wasm boundary (no bindgen): an allocator pair and `engine_run`,
+//! which reads a flat `f64` config and writes a flat `f64` result.
 
 use std::alloc::{alloc as rust_alloc, dealloc as rust_dealloc, Layout};
 
-use house_edge_engine::controller::{run_trials, Round, TrialConfig};
-use house_edge_engine::generators::{
+use line_three_engine::controller::{run_trials, Round, TrialConfig};
+use line_three_engine::generators::{
     any_seven, baccarat_banker, baccarat_player, locked_h17_strategy, roulette_even_money,
     roulette_straight_up, BjRules, Generator, Shoe,
 };
-use house_edge_engine::policies::{Bounds, Policy};
-use house_edge_engine::rng::Rng;
+use line_three_engine::policies::{Bounds, Policy};
+use line_three_engine::rng::Rng;
 
-/// Reserve `len` bytes of linear memory, 8-aligned, and return the offset.
-/// Returns null for `len == 0` or on failure; offset 0 is never a live allocation.
+/// 8-aligned, since every buffer crossing the boundary is `f64`. Null for `len == 0`.
 #[no_mangle]
 pub extern "C" fn engine_alloc(len: usize) -> *mut u8 {
     if len == 0 {
         return std::ptr::null_mut();
     }
-
-    // 8 for f64: every buffer crossing this boundary is an array of f64.
     match Layout::from_size_align(len, 8) {
         Ok(layout) => unsafe { rust_alloc(layout) },
         Err(_) => std::ptr::null_mut(),
     }
 }
 
-/// Release a reservation; `len` must be the length `engine_alloc` was given.
-/// Null or zero `len` is a no-op. Nothing tracks reservations, so a missed free leaks.
-// C-ABI export called from JS: cannot be `unsafe fn`; the raw pointer is the boundary.
+/// `len` must match the `engine_alloc` call.
 #[allow(clippy::not_unsafe_ptr_arg_deref)]
 #[no_mangle]
 pub extern "C" fn engine_free(ptr: *mut u8, len: usize) {
@@ -43,10 +33,10 @@ pub extern "C" fn engine_free(ptr: *mut u8, len: usize) {
     unsafe { rust_dealloc(ptr, Layout::from_size_align_unchecked(len, 8)) }
 }
 
-/// Config slots with a fixed length.
-/// Adding a field appends, never inserts, because JS uses these positionally.
+// JS reads every code and slot below positionally: append, never insert.
+
 const CFG_GAME: usize = 0;
-const CFG_VARIANT: usize = 1; // zeros on the wheel, odds multiple on the pass line, payout on the natural
+const CFG_VARIANT: usize = 1;
 const CFG_POLICY: usize = 2;
 const CFG_TRIALS: usize = 3;
 const CFG_ROUNDS: usize = 4;
@@ -54,62 +44,53 @@ const CFG_BANKROLL: usize = 5;
 const CFG_BASE: usize = 6;
 const CFG_TABLE_MAX: usize = 7;
 const CFG_CHECKPOINTS: usize = 8;
-const CFG_SEED_HI: usize = 9; // upper 32 bits
-const CFG_SEED_LO: usize = 10; // lower 32 bits
+const CFG_SEED_HI: usize = 9;
+const CFG_SEED_LO: usize = 10;
 const CFG_ROUNDS_PER_HOUR: usize = 11;
 pub const CFG_LEN: usize = 12;
 
-/// Result header, then `trials * checkpoints` path samples.
+/// Header length; `trials * checkpoints` path samples follow it.
 pub const OUT_HEADER: usize = 6;
 
-// Status codes. 0 is success.
 pub const OK: i32 = 0;
 pub const ERR_BAD_LEN: i32 = -1;
 pub const ERR_BAD_GAME: i32 = -2;
 pub const ERR_BAD_TABLE: i32 = -3;
 pub const ERR_OUT_TOO_SMALL: i32 = -4;
 
-/// Game selectors, in `CFG_GAME`; each reads at most one scalar from `CFG_VARIANT`.
-/// Append-only, like the config slots.
-const GAME_ROULETTE_STRAIGHT_UP: u32 = 0; // variant: green zeros on the wheel
-const GAME_ROULETTE_EVEN_MONEY: u32 = 1; // variant: green zeros on the wheel
-const GAME_BACCARAT_BANKER: u32 = 2; // variant: unused
-const GAME_BACCARAT_PLAYER: u32 = 3; // variant: unused
-const GAME_CRAPS_ANY_SEVEN: u32 = 4; // variant: unused
-const GAME_CRAPS_PASS_LINE: u32 = 5; // variant: free-odds multiple behind the point
-const GAME_BLACKJACK: u32 = 6; // variant: net paid on a natural (1.5 at 3:2, 1.2 at 6:5)
+// What `CFG_VARIANT` means for each game, where it matters.
+const GAME_ROULETTE_STRAIGHT_UP: u32 = 0; // green zeros
+const GAME_ROULETTE_EVEN_MONEY: u32 = 1; // green zeros
+const GAME_BACCARAT_BANKER: u32 = 2;
+const GAME_BACCARAT_PLAYER: u32 = 3;
+const GAME_CRAPS_ANY_SEVEN: u32 = 4;
+const GAME_CRAPS_PASS_LINE: u32 = 5; // odds multiple
+const GAME_BLACKJACK: u32 = 6; // natural payout (1.5 at 3:2)
 
-/// Staking policies, in `CFG_POLICY`. Every policy starts from base with zeroed
-/// state; the trial loop advances it. Same append-only rule as the game codes.
 const POLICY_FLAT: u32 = 0;
 const POLICY_MARTINGALE: u32 = 1;
 const POLICY_FIBONACCI: u32 = 2;
 const POLICY_DALEMBERT: u32 = 3;
 
-/// The odd mixing constant `run_trials` uses for per-trial seeds; must match it.
+/// Must match the per-trial seed mixing in `run_trials`.
 const GOLDEN: u64 = 0x9E37_79B9_7F4A_7C15;
 
-/// The top bit, XORed into every shuffle seed so none equals a play seed.
+/// Keeps every shuffle seed distinct from every play seed.
 const SHUFFLE_SALT: u64 = 1 << 63;
 
-/// The seed for one trial's blackjack shoe shuffle.
-/// Never equal to any trial's play seed, `seed ^ trial * GOLDEN`.
 fn shuffle_seed(seed: u64, trial: u64) -> u64 {
     seed ^ (trial.wrapping_mul(GOLDEN) ^ SHUFFLE_SALT)
 }
 
-/// Fresh policy for one trial. `code` must already be validated.
 fn make_policy(code: u32) -> Policy {
     match code {
         POLICY_MARTINGALE => Policy::Martingale { streak: 0 },
         POLICY_FIBONACCI => Policy::Fibonacci { idx: 0 },
         POLICY_DALEMBERT => Policy::DAlembert { offset: 0 },
-        _ => Policy::Flat, // POLICY_FLAT, and the validated default
+        _ => Policy::Flat,
     }
 }
 
-// C-ABI export called from JS: cannot be `unsafe fn`. The two raw pointers are
-// the boundary; both are null-checked and length-checked before any deref.
 #[allow(clippy::not_unsafe_ptr_arg_deref)]
 #[no_mangle]
 pub extern "C" fn engine_run(
@@ -127,8 +108,7 @@ pub extern "C" fn engine_run(
     let rounds = cfg[CFG_ROUNDS] as usize;
     let checkpoints = cfg[CFG_CHECKPOINTS] as usize;
 
-    // `run_trials` asserts on zero rounds or checkpoints, and under
-    // panic = "abort" an assert is a silent trap, so these get a status code.
+    // `run_trials` asserts on these, and under panic = "abort" that is a silent trap.
     if trials == 0 || rounds == 0 || checkpoints == 0 {
         return ERR_BAD_LEN;
     }
@@ -140,8 +120,6 @@ pub extern "C" fn engine_run(
     let policy = cfg[CFG_POLICY] as u32;
     let variant = cfg[CFG_VARIANT];
 
-    // Validate both codes before spending a run.
-    // An unknown policy reuses ERR_BAD_GAME; there is no policy-error code.
     if !matches!(
         game,
         GAME_ROULETTE_STRAIGHT_UP
@@ -154,6 +132,7 @@ pub extern "C" fn engine_run(
     ) {
         return ERR_BAD_GAME;
     }
+    // No separate policy error code.
     if !matches!(
         policy,
         POLICY_FLAT | POLICY_MARTINGALE | POLICY_FIBONACCI | POLICY_DALEMBERT
@@ -161,15 +140,13 @@ pub extern "C" fn engine_run(
         return ERR_BAD_GAME;
     }
 
-    // A NaN or negative odds multiple or payout is a nonsense bet; reject it
-    // before a table constructor can assert on it.
     if (game == GAME_CRAPS_PASS_LINE || game == GAME_BLACKJACK)
         && (variant.is_nan() || variant < 0.0)
     {
         return ERR_BAD_TABLE;
     }
 
-    // Two 32-bit halves, because a u64 above 2^53 does not survive f64.
+    // Split in halves because a u64 above 2^53 does not survive f64.
     let seed = ((cfg[CFG_SEED_HI] as u64) << 32) | (cfg[CFG_SEED_LO] as u64);
 
     let trial_cfg = TrialConfig {
@@ -185,8 +162,7 @@ pub extern "C" fn engine_run(
         rounds_per_hour: cfg[CFG_ROUNDS_PER_HOUR],
     };
 
-    // A fresh (Round, Policy) per trial, since a reused Shoe would correlate trials.
-    // `next_trial` tracks `run_trials`' trial index, which calls this once per trial.
+    // `run_trials` calls this once per trial, so `next_trial` tracks its index.
     let mut next_trial = 0u64;
     let result = run_trials(&trial_cfg, || {
         let trial = next_trial;
@@ -210,13 +186,11 @@ pub extern "C" fn engine_run(
                 let shoe = Shoe::new(rules, locked_h17_strategy(), &mut construction);
                 Round::Single(Generator::Shoe(shoe))
             }
-            // Unreachable: the game code was validated above.
-            _ => Round::Single(Generator::Iid(any_seven())),
+            _ => unreachable!("game code validated above"),
         };
         (round, make_policy(policy))
     });
 
-    // Header, in the order JS reads it. `total_staked` is deliberately absent.
     let out = unsafe { std::slice::from_raw_parts_mut(out, out_len) };
     out[0] = f64::from(result.ruined);
     out[1] = result.total_wagered;
@@ -224,9 +198,6 @@ pub extern "C" fn engine_run(
     out[3] = result.capped_by_table as f64;
     out[4] = result.capped_by_bankroll as f64;
     out[5] = result.elapsed_hours;
-
-    // Then the fan-chart paths, trial-major and checkpoint-minor, exactly as
-    // `run_trials` laid them out. The out_len check above guarantees the room.
     out[OUT_HEADER..OUT_HEADER + result.paths.len()].copy_from_slice(&result.paths);
 
     OK
@@ -236,12 +207,10 @@ pub extern "C" fn engine_run(
 mod tests {
     use super::*;
 
-    /// The play seed `run_trials` derives for trial `t`.
     fn play_seed(seed: u64, trial: u64) -> u64 {
         seed ^ trial.wrapping_mul(GOLDEN)
     }
 
-    /// No trial's shuffle seed equals any trial's play seed, its own and its neighbors' included.
     #[test]
     fn shuffle_seeds_never_meet_play_seeds() {
         let seed = 0x1234_5678_9ABC_DEF0;
@@ -253,5 +222,121 @@ mod tests {
                 "trial {t}'s shuffle seed is a play seed"
             );
         }
+    }
+
+    const TRIALS: usize = 4;
+    const CHECKPOINTS: usize = 10;
+    const FULL: usize = OUT_HEADER + TRIALS * CHECKPOINTS;
+
+    /// Valid config. Even-money roulette on Vegas wheel, flat staking
+    fn config() -> [f64; CFG_LEN] {
+        let mut cfg = [0.0; CFG_LEN];
+        cfg[CFG_GAME] = f64::from(GAME_ROULETTE_EVEN_MONEY);
+        cfg[CFG_VARIANT] = 2.0;
+        cfg[CFG_POLICY] = f64::from(POLICY_FLAT);
+        cfg[CFG_TRIALS] = TRIALS as f64;
+        cfg[CFG_ROUNDS] = 100.0;
+        cfg[CFG_BANKROLL] = 100.0;
+        cfg[CFG_BASE] = 1.0;
+        cfg[CFG_TABLE_MAX] = 50.0;
+        cfg[CFG_CHECKPOINTS] = CHECKPOINTS as f64;
+        cfg[CFG_SEED_HI] = 0.0;
+        cfg[CFG_SEED_LO] = 42.0;
+        cfg[CFG_ROUNDS_PER_HOUR] = 60.0;
+        cfg
+    }
+
+    /// Call the export like JS - config in, NaN filled buffer out
+    fn run(cfg: &[f64], out_len: usize) -> (i32, Vec<f64>) {
+        let mut out = vec![f64::NAN; out_len];
+        let status = engine_run(cfg.as_ptr(), cfg.len(), out.as_mut_ptr(), out.len());
+        (status, out)
+    }
+
+    fn with(slot: usize, value: f64) -> [f64; CFG_LEN] {
+        let mut cfg = config();
+        cfg[slot] = value;
+        cfg
+    }
+
+    #[test]
+    fn valid_config_fills_header_and_paths() {
+        let (status, out) = run(&config(), FULL);
+        assert_eq!(status, OK);
+        assert!(out.iter().all(|x| !x.is_nan()));
+        assert!((0.0..=TRIALS as f64).contains(&out[0]));
+    }
+
+    #[test]
+    fn same_seed_same_output() {
+        assert_eq!(run(&config(), FULL), run(&config(), FULL));
+    }
+
+    #[test]
+    fn seed_halves_keep_bits_above_2_pow_53() {
+        // 2^53 == 2^53 + 1 are the same f64. As two halves they're two seeds
+        let mut low = config();
+        low[CFG_SEED_HI] = f64::from(1u32 << 21);
+        low[CFG_SEED_LO] = 0.0;
+        let mut high = low;
+        high[CFG_SEED_LO] = 1.0;
+        assert_ne!(run(&low, FULL).1, run(&high, FULL).1);
+    }
+
+    #[test]
+    fn every_game_and_policy_runs() {
+        let variants = [1.0, 1.0, 0.0, 0.0, 0.0, 2.0, 1.5];
+        for (game, variant) in variants.iter().enumerate() {
+            for policy in 0..=POLICY_DALEMBERT {
+                let mut cfg = with(CFG_GAME, game as f64);
+                cfg[CFG_VARIANT] = *variant;
+                cfg[CFG_POLICY] = f64::from(policy);
+                assert_eq!(run(&cfg, FULL).0, OK, "game {game}, policy {policy}");
+            }
+        }
+    }
+
+    #[test]
+    fn bad_lengths_are_bad_len() {
+        assert_eq!(run(&config()[..CFG_LEN - 1], FULL).0, ERR_BAD_LEN);
+        let mut out = vec![0.0; FULL];
+        let status = engine_run(std::ptr::null(), CFG_LEN, out.as_mut_ptr(), FULL);
+        assert_eq!(status, ERR_BAD_LEN);
+        for slot in [CFG_TRIALS, CFG_ROUNDS, CFG_CHECKPOINTS] {
+            assert_eq!(run(&with(slot, 0.0), FULL).0, ERR_BAD_LEN, "slot {slot}");
+        }
+    }
+
+    #[test]
+    fn unknown_codes_are_bad_game() {
+        assert_eq!(run(&with(CFG_GAME, 7.0), FULL).0, ERR_BAD_GAME);
+        assert_eq!(run(&with(CFG_POLICY, 4.0), FULL).0, ERR_BAD_GAME);
+    }
+
+    #[test]
+    fn nan_or_negative_variant_is_bad_table() {
+        for game in [GAME_CRAPS_PASS_LINE, GAME_BLACKJACK] {
+            for variant in [f64::NAN, -1.0] {
+                let mut cfg = with(CFG_GAME, f64::from(game));
+                cfg[CFG_VARIANT] = variant;
+                assert_eq!(run(&cfg, FULL).0, ERR_BAD_TABLE, "game {game}");
+            }
+        }
+    }
+
+    #[test]
+    fn short_output_is_out_too_small() {
+        assert_eq!(run(&config(), FULL - 1).0, ERR_OUT_TOO_SMALL);
+    }
+
+    #[test]
+    fn allocator_rejects_zero_and_aligns_to_f64() {
+        assert!(engine_alloc(0).is_null());
+        engine_free(std::ptr::null_mut(), 8);
+
+        let ptr = engine_alloc(96);
+        assert!(!ptr.is_null());
+        assert_eq!(ptr as usize % 8, 0);
+        engine_free(ptr, 96);
     }
 }

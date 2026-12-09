@@ -18,7 +18,9 @@ Neither runtime changes how a round resolves or how a bet is sized; each is a th
 | `Correlated(Copula)` | None between rounds | Sports and event parlays |
 
 **`IidTable`** samples from a fixed discrete (probability, net payout) table.
-The table is **arbitrary rather than closed-form**, which is what lets slots be handled honestly with no special case: real machines use weighted virtual reels where blanks and near-misses are overrepresented relative to physical symbols, zero-inflated by design, and an arbitrary discrete table captures that for free.
+The table is **arbitrary rather than closed-form**, which is what lets slots be handled honestly with no special case.
+Real machines use weighted virtual reels where blanks and near-misses are overrepresented relative to physical symbols, zero-inflated by design.
+An arbitrary discrete table captures that for free.
 
 **`Shoe`** samples cards without replacement and reshuffles at a penetration threshold (0.75 for the blackjack rules the site models).
 The depletion is the point: it is the mechanism card counting exploits, and it produces genuine within-shoe runs that an i.i.d. model smears into a scalar drift.
@@ -51,7 +53,7 @@ Whichever of table max and bankroll binds first ends the doubling, and the engin
 
 `DAlembert` is linear rather than exponential, which is the reason it is in the set: it is the gentler system people convince themselves is safer.
 
-Policies are swappable under any even-money `IID` chapter.
+Policies are swappable under any even-money i.i.d. chapter.
 
 ## The Round Controller (Composite Resolution)
 
@@ -84,7 +86,8 @@ Consequences:
 - A fan chart can put wall-clock time on the x-axis.
   Baccarat is the one chapter that does, because its cost is in the tempo rather than the edge.
 - Cost per hour is computed from simulated results (`stats::cost_per_hour`), never from `edge * bet * rate` in closed form.
-  The closed form is right for even-money flat betting and wrong everywhere else, including every chapter with a staking policy or a composite round, and asserting it would be the site making exactly the kind of uncheckable claim it exists to expose.
+  The closed form is right for even-money flat betting and wrong everywhere else, including every chapter with a staking policy or a composite round.
+  Asserting it would make the site the source of exactly the kind of uncheckable claim it exists to expose.
 
 ## Statistical-Honesty Constraint
 
@@ -93,7 +96,7 @@ Heavy-tailed bets (straight-up roulette at 35:1, jackpot slots) need **real tria
 At low N, paths that never hit the rare big payout look like a flat decay, and the 95th-percentile band is meaningless until enough trials have sampled the rare event.
 
 **The floor attaches to the bet, not the generator**, because the generator sets the shape of the draw and the paytable sets the variance.
-Two `IID` bets at an identical 5.263% edge, even money and straight up at 35:1, need 6.4e7 and 2.1e9 rounds respectively for the same precision.
+Two i.i.d. bets at an identical 5.263% edge, even money and straight up at 35:1, need 6.4e7 and 2.1e9 rounds respectively for the same precision.
 
 Three clauses, all read from the bet at run time rather than hardcoded:
 

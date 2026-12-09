@@ -7,24 +7,24 @@
 # General application configuration
 import Config
 
-config :house_edge_site,
+config :line_three_site,
   generators: [timestamp_type: :utc_datetime]
 
 # Configure the endpoint
-config :house_edge_site, HouseEdgeSiteWeb.Endpoint,
+config :line_three_site, LineThreeSiteWeb.Endpoint,
   url: [host: "localhost"],
   adapter: Bandit.PhoenixAdapter,
   render_errors: [
-    formats: [html: HouseEdgeSiteWeb.ErrorHTML, json: HouseEdgeSiteWeb.ErrorJSON],
+    formats: [html: LineThreeSiteWeb.ErrorHTML, json: LineThreeSiteWeb.ErrorJSON],
     layout: false
   ],
-  pubsub_server: HouseEdgeSite.PubSub,
+  pubsub_server: LineThreeSite.PubSub,
   live_view: [signing_salt: "/o/GpUIO"]
 
 # Configure esbuild (the version is required)
 config :esbuild,
   version: "0.25.4",
-  house_edge_site: [
+  line_three_site: [
     args:
       ~w(js/app.js --bundle --target=es2022 --outdir=../priv/static/assets/js --external:/fonts/* --external:/images/* --alias:@=.),
     cd: Path.expand("../assets", __DIR__),
@@ -34,7 +34,7 @@ config :esbuild,
 # Configure tailwind (the version is required)
 config :tailwind,
   version: "4.1.12",
-  house_edge_site: [
+  line_three_site: [
     args: ~w(
       --input=assets/css/app.css
       --output=priv/static/assets/css/app.css
