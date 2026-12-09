@@ -6,7 +6,7 @@ defmodule LineThreeSite.FiguresTest do
   alias LineThreeSite.Figures.Runs
 
   test "every chapter's figures are loaded at boot" do
-    for chpater <- Figures.chapters() do
+    for chapter <- Figures.chapters() do
       assert %{ledger: [_ | _], run: %{seed: seed}} = Figures.get(chapter)
       assert is_integer(seed)
     end
@@ -22,7 +22,7 @@ defmodule LineThreeSite.FiguresTest do
 
     assert length(config) == 12
     assert hi < 2 ** 32 and lo < 2 ** 32
-    assert hi * 2 ** 32 + low == Figures.get(:roulette).run.seed
+    assert hi * 2 ** 32 + lo == Figures.get(:roulette).run.seed
   end
 
   test "parlays have no page run until the wasm has game code" do
@@ -32,6 +32,8 @@ defmodule LineThreeSite.FiguresTest do
   test "every chapter's sweep config passes validation" do
     for chapter <- Figures.chapters() do
       config = Runs.sweep_config(chapter, 1_000)
+
+      assert config.trials == 1_000
       assert is_float(config.variant) and is_float(config.bankroll)
       assert Config.validate(config) == :ok
     end

@@ -1,7 +1,7 @@
 defmodule LineThreeSite.Figures.Loader do
   @moduledoc """
   Supervisor child that loads the figures and steps aside.
-  `start_link/1` runs sync, so every child it starts with
+  `start_link/1` runs sync, so every child after it starts with
   the figures in place
   """
 

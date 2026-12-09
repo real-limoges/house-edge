@@ -14,7 +14,7 @@ export const EngineHook = {
                 this.emit("engine:sweep", payload);
         });
 
-        // No data-run means its payrlays (no WASM code)
+        // No data-run means it's parlays (no WASM code)
         if (!this.el.dataset.run) return;
 
         const engine = await Engine.load("/engine.wasm");
@@ -23,7 +23,7 @@ export const EngineHook = {
         this.run(JSON.parse(this.el.dataset.run));
     },
 
-    // I put the seed in slots 9 and 10 (remember its split up)
+    // I put the seed in slots 9 and 10 (remember it's split up)
     run({ config, trials, checkpoints }) {
         const result = this.engine.run(
             Float64Array.from(config),

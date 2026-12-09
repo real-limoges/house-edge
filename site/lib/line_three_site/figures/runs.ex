@@ -8,7 +8,7 @@ defmodule LineThreeSite.Figures.Runs do
   alias LineThreeSite.Figures
 
   # Mirrors engine-wasm's game and policy codes (append only)
-  # :parlay has no wasm (currently) so its NIF-only
+  # :parlay has no wasm (currently) so it's NIF-only
   @wasm_games [
     roulette_straight_up: 0,
     roulette_even_money: 1,
@@ -43,7 +43,7 @@ defmodule LineThreeSite.Figures.Runs do
     chapter |> published_run() |> Map.put(:trials, trials)
   end
 
-  # JSON gives strings for names and integerss for whole-number floats.
+  # JSON gives strings for names and integers for whole-number floats.
   # The NIF decodes atoms and refuses integers where it expects an f64.
   defp published_run(chapter) do
     Figures.get(chapter).run
@@ -52,7 +52,9 @@ defmodule LineThreeSite.Figures.Runs do
     |> Map.update!(:game, &known(&1, @games))
     |> Map.update!(:policy, &known(&1, Keyword.keys(@policies)))
     |> Map.update!(:legs, fn legs -> Enum.map(legs, &(&1 * 1.0)) end)
-    |> Map.new(fn {key, value} -> if key in @float_keys, do: {key, value * 1.0}, else: {key, value} end)
+    |> Map.new(fn {key, value} ->
+      if key in @float_keys, do: {key, value * 1.0}, else: {key, value}
+    end)
   end
 
   defp known(name, atoms), do: Enum.find(atoms, &(Atom.to_string(&1) == name))

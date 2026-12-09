@@ -1,7 +1,7 @@
 defmodule LineThreeSite.Figures do
   @moduledoc """
   Published per-chapter figures. Swept in at boot and held for the
-  life of the node()
+  life of the node.
   """
 
   @chapters [:roulette, :baccarat, :blackjack, :craps, :parlays]
@@ -14,7 +14,7 @@ defmodule LineThreeSite.Figures do
   GC scan of every process - * DO NOT PUT ON REQUEST PATH *
   """
   def load! do
-    for chapter <- [:roulette, :baccarat, :blackjack, :craps, :parlays] do
+    for chapter <- @chapters do
       :persistent_term.put({__MODULE__, chapter}, compute(chapter))
     end
 
